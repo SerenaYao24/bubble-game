@@ -1,0 +1,453 @@
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>泡泡点击游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 预加载音频文件 -->
+    <audio id="background-music" loop preload="auto">
+        <source src="angelsbymyside.mp3" type="audio/mp3">
+    </audio>
+
+    <!-- 配置Tailwind自定义颜色和字体 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#FF7E00',    // 橙色替代蓝色
+                        secondary: '#FF9E44',  // 浅橙色替代浅蓝色
+                        accent: '#FFBD80',     // 更浅的橙色替代更浅的蓝色
+                        light: '#FFF0E0',      // 极浅的橙色替代极浅的蓝色
+                        dark: '#D35400',       // 深橙色替代深蓝色
+                        sunset: {
+                            light: '#FFECD1',  // 淡黄色
+                            DEFAULT: '#FFA500', // 橙色
+                            dark: '#FF4500'     // 深橙色/红橙色
+                        }
+                    },
+                    fontFamily: {
+                        game: ['Poppins', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .bubble {
+                position: absolute;
+                border-radius: 50%;
+                cursor: pointer;
+                animation-timing-function: linear;
+                transition: all 0.2s ease-out;
+                box-shadow: 0 0 15px rgba(255, 255, 255, 0.6) inset, 0 0 8px rgba(255, 165, 0, 0.4);
+                backdrop-filter: blur(1px);
+            }
+            .bubble::after {
+                content: '';
+                position: absolute;
+                top: 15%;
+                left: 20%;
+                width: 30%;
+                height: 30%;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.7);
+                transform: rotate(-15deg);
+            }
+            .pop {
+                animation: pop 0.3s forwards;
+            }
+            .pop-piece {
+                position: absolute;
+                border-radius: 50%;
+                opacity: 0.8;
+                pointer-events: none;
+                animation: pop-fly 0.5s forwards;
+            }
+            .control-panel {
+                backdrop-filter: blur(8px);
+            }
+        }
+    </style>
+
+    <!-- 引入Google字体 -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap"
+        rel="stylesheet">
+</head>
+
+<body class="bg-gradient-to-b from-amber-100 to-white min-h-screen font-game overflow-hidden">
+    <!-- 游戏标题 -->
+    <header class="w-full text-center py-4 px-4 z-10 relative">
+        <h1 class="text-[clamp(1.8rem,5vw,3rem)] font-bold text-dark drop-shadow-lg">
+            <i class="fa fa-tint mr-3 text-sunset-DEFAULT"></i>泡泡点击游戏
+        </h1>
+    </header>
+
+    <main class="flex flex-col lg:flex-row w-full h-[calc(100vh-180px)]">
+        <!-- 控制面板 -->
+        <div class="control-panel bg-white/70 lg:w-80 p-5 rounded-lg m-4 shadow-lg z-10">
+            <h2 class="text-xl font-semibold text-dark mb-4 flex items-center">
+                <i class="fa fa-sliders mr-2 text-sunset-DEFAULT"></i>游戏配置
+            </h2>
+
+            <div class="space-y-5">
+                <!-- 速度控制 -->
+                <div>
+                    <label for="speed" class="block text-gray-700 mb-1 font-medium">泡泡速度</label>
+                    <input type="range" id="speed" min="1" max="10" value="5"
+                        class="w-full h-2 bg-accent rounded-lg appearance-none cursor-pointer accent-primary">
+                    <div class="flex justify-between text-sm text-gray-500 mt-1">
+                        <span>慢</span>
+                        <span>快</span>
+                    </div>
+                </div>
+
+                <!-- 颜色数量控制 -->
+                <div>
+                    <label for="colors" class="block text-gray-700 mb-1 font-medium">颜色种类</label>
+                    <input type="range" id="colors" min="1" max="8" value="3"
+                        class="w-full h-2 bg-accent rounded-lg appearance-none cursor-pointer accent-primary">
+                    <div class="text-sm text-gray-500 mt-1">
+                        当前: <span id="colors-value">3</span> 种颜色
+                    </div>
+                </div>
+
+                <!-- 密度控制 -->
+                <div>
+                    <label for="density" class="block text-gray-700 mb-1 font-medium">泡泡密度</label>
+                    <input type="range" id="density" min="1" max="10" value="3"
+                        class="w-full h-2 bg-accent rounded-lg appearance-none cursor-pointer accent-primary">
+                    <div class="flex justify-between text-sm text-gray-500 mt-1">
+                        <span>稀疏</span>
+                        <span>密集</span>
+                    </div>
+                </div>
+
+                <!-- 音乐控制按钮 -->
+                <div class="mb-4">
+                    <button id="music-btn"
+                        class="w-full bg-secondary hover:bg-sunset-dark text-white font-medium py-2 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 shadow-md flex items-center justify-center">
+                        <i class="fa fa-music mr-2"></i> <span id="music-text">播放音乐</span>
+                    </button>
+                </div>
+
+                <!-- 开始/重置按钮 -->
+                <button id="start-btn"
+                    class="w-full bg-primary hover:bg-sunset-dark text-white font-medium py-3 px-4 rounded-lg transition-all duration-300 transform hover:scale-105 active:scale-95 shadow-md flex items-center justify-center">
+                    <i class="fa fa-play mr-2"></i> 开始游戏
+                </button>
+            </div>
+        </div>
+
+        <!-- 游戏区域 -->
+        <div id="game-area"
+            class="flex-1 relative bg-gradient-to-b from-amber-300 via-orange-300 to-yellow-100 m-4 rounded-lg overflow-hidden shadow-inner">
+            <!-- 泡泡将在这里动态生成 -->
+            <div id="bubble-container" class="w-full h-full relative"></div>
+
+            <!-- 游戏提示覆盖层 -->
+            <div id="game-overlay" class="absolute inset-0 bg-sunset-dark/30 flex flex-col items-center justify-center z-20">
+                <div class="bg-white/90 p-8 rounded-xl shadow-2xl text-center max-w-xs">
+                    <i class="fa fa-hand-pointer-o text-4xl text-sunset-DEFAULT mb-4"></i>
+                    <h3 class="text-xl font-bold text-dark mb-2">准备开始</h3>
+                    <p class="text-gray-600 mb-4">点击"开始游戏"按钮，然后点击上升的泡泡来让它们破裂！</p>
+                    <div class="flex justify-center">
+                        <i class="fa fa-circle text-xs text-sunset-DEFAULT animate-bounce mx-1"></i>
+                        <i class="fa fa-circle text-sm text-sunset-DEFAULT animate-bounce mx-1"
+                            style="animation-delay: 0.2s"></i>
+                        <i class="fa fa-circle text-base text-sunset-DEFAULT animate-bounce mx-1"
+                            style="animation-delay: 0.4s"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="w-full text-center py-4 text-gray-500 text-sm z-10 relative">
+        <p>使用鼠标点击泡泡使其破裂 | 享受游戏乐趣！</p>
+    </footer>
+
+    <script>
+        // 游戏状态变量
+        let gameRunning = false;
+        let bubbleInterval;
+        let colors = [];
+
+        // DOM元素
+        const startBtn = document.getElementById('start-btn');
+        const musicBtn = document.getElementById('music-btn');
+        const musicText = document.getElementById('music-text');
+        const backgroundMusic = document.getElementById('background-music');
+        const popSound = document.getElementById('pop-sound');
+        const speedSlider = document.getElementById('speed');
+        const colorsSlider = document.getElementById('colors');
+        const colorsValue = document.getElementById('colors-value');
+        const densitySlider = document.getElementById('density');
+        const bubbleContainer = document.getElementById('bubble-container');
+        const gameOverlay = document.getElementById('game-overlay');
+        const gameArea = document.getElementById('game-area');
+
+        // 更新颜色数量显示
+        colorsSlider.addEventListener('input', () => {
+            colorsValue.textContent = colorsSlider.value;
+            generateColors();
+        });
+
+        // 生成随机颜色 - 偏向暖色调
+        function generateColors() {
+            const numColors = parseInt(colorsSlider.value);
+            colors = [];
+
+            for (let i = 0; i < numColors; i++) {
+                // 生成暖色调的泡泡颜色，适合夕阳背景
+                // 暖色调的色相范围主要在0-60(红到黄)和280-360(紫到红)
+                let hue;
+                if (Math.random() > 0.3) {
+                    // 70%的概率生成红橙黄色系
+                    hue = Math.floor(Math.random() * 60);
+                } else {
+                    // 30%的概率生成紫红色系
+                    hue = Math.floor(Math.random() * 80) + 280;
+                }
+                const saturation = 60 + Math.floor(Math.random() * 30); // 60-90%
+                const lightness = 65 + Math.floor(Math.random() * 15); // 65-80%
+                colors.push(`hsl(${hue}, ${saturation}%, ${lightness}%)`);
+            }
+        }
+
+        // 创建泡泡
+        function createBubble() {
+            if (!gameRunning) return;
+
+            const bubble = document.createElement('div');
+            bubble.classList.add('bubble');
+
+            // 增大泡泡体积 (40-100px)
+            const size = 40 + Math.random() * 60;
+            bubble.style.width = `${size}px`;
+            bubble.style.height = `${size}px`;
+
+            // 随机水平位置
+            const containerWidth = bubbleContainer.offsetWidth;
+            const left = Math.random() * (containerWidth - size);
+            bubble.style.left = `${left}px`;
+
+            // 从底部开始
+            const containerHeight = bubbleContainer.offsetHeight;
+            bubble.style.bottom = `-${size}px`;
+
+            // 随机选择颜色并设置透明度
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            bubble.style.backgroundColor = color;
+            bubble.style.opacity = 0.7 + Math.random() * 0.2; // 0.7-0.9
+
+            // 添加到容器
+            bubbleContainer.appendChild(bubble);
+
+            // 计算上升速度 (基于配置)
+            const baseSpeed = 2000; // 基础时间，毫秒
+            const speedFactor = 11 - parseInt(speedSlider.value); // 1-10 -> 10-1
+            const duration = baseSpeed * speedFactor;
+
+            // 设置动画
+            bubble.style.animation = `rise ${duration}ms linear forwards`;
+
+            // 点击泡泡事件 - 记录点击位置
+            bubble.addEventListener('click', (e) => {
+                // 获取相对于游戏区域的点击位置
+                const rect = gameArea.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = rect.bottom - e.clientY; // 转换为从底部开始计算的坐标
+                popBubble(bubble, color, clickX, clickY);
+            });
+
+            // 动画结束后移除泡泡
+            setTimeout(() => {
+                if (bubbleContainer.contains(bubble)) {
+                    bubble.remove();
+                }
+            }, duration);
+        }
+
+        // 泡泡破裂效果 - 接收点击位置参数
+        function popBubble(bubble, color, clickX, clickY) {
+            if (!bubble || bubble.classList.contains('pop')) return;
+
+            // 添加破裂效果类
+            bubble.classList.add('pop');
+
+            // 从点击位置创建破裂碎片效果
+            createPopPieces(clickX, clickY, color);
+
+            // 移除泡泡
+            setTimeout(() => {
+                if (bubbleContainer.contains(bubble)) {
+                    bubble.remove();
+                }
+            }, 300);
+        }
+
+        // 创建泡泡破裂的碎片效果 - 基于点击位置
+        function createPopPieces(clickX, clickY, color) {
+            const pieceCount = 8; // 碎片数量
+            const pieceSizeRange = 15; // 碎片最大尺寸
+
+            for (let i = 0; i < pieceCount; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('pop-piece');
+
+                // 随机碎片大小
+                const pieceSize = 5 + Math.random() * pieceSizeRange;
+                piece.style.width = `${pieceSize}px`;
+                piece.style.height = `${pieceSize}px`;
+
+                // 碎片位置（精确点击位置）
+                piece.style.left = `${clickX - pieceSize / 2}px`;
+                piece.style.bottom = `${clickY - pieceSize / 2}px`;
+
+                // 碎片颜色（与泡泡相同）
+                piece.style.backgroundColor = color;
+
+                // 随机旋转角度
+                piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+
+                // 设置碎片飞行方向
+                piece.style.setProperty('--direction', `${(i * (360 / pieceCount))}deg`);
+
+                // 添加到容器
+                bubbleContainer.appendChild(piece);
+
+                // 一段时间后移除碎片
+                setTimeout(() => {
+                    if (bubbleContainer.contains(piece)) {
+                        piece.remove();
+                    }
+                }, 500);
+            }
+        }
+
+        // 音乐控制
+        let isMusicPlaying = false;
+        musicBtn.addEventListener('click', () => {
+            if (isMusicPlaying) {
+                backgroundMusic.pause();
+                musicText.textContent = '播放音乐';
+            } else {
+                backgroundMusic.play().catch(error => {
+                    console.error('背景音乐播放失败:', error);
+                });
+                musicText.textContent = '暂停音乐';
+            }
+            isMusicPlaying = !isMusicPlaying;
+        });
+
+        // 开始/停止游戏
+        startBtn.addEventListener('click', () => {
+            if (gameRunning) {
+                // 停止游戏
+                stopGame();
+                startBtn.innerHTML = '<i class="fa fa-play mr-2"></i> 开始游戏';
+                gameOverlay.classList.remove('hidden');
+            } else {
+                // 开始游戏
+                startGame();
+                startBtn.innerHTML = '<i class="fa fa-stop mr-2"></i> 停止游戏';
+                gameOverlay.classList.add('hidden');
+            }
+        });
+
+        // 开始游戏
+        function startGame() {
+            // 重置游戏状态
+            resetGame();
+
+            // 生成颜色
+            generateColors();
+
+            // 启动泡泡生成
+            gameRunning = true;
+
+            // 根据密度计算生成间隔
+            const density = parseInt(densitySlider.value);
+            const interval = 1000 - (density * 70);
+
+            bubbleInterval = setInterval(createBubble, interval);
+        }
+
+        // 停止游戏
+        function stopGame() {
+            gameRunning = false;
+            clearInterval(bubbleInterval);
+        }
+
+        // 重置游戏
+        function resetGame() {
+            // 清除所有泡泡和碎片
+            const elements = document.querySelectorAll('.bubble, .pop-piece');
+            elements.forEach(el => el.remove());
+        }
+
+        // 添加动画样式
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes rise {
+                0% {
+                    transform: translateY(0) scale(1);
+                }
+                100% {
+                    transform: translateY(-100vh) scale(1.1);
+                }
+            }
+
+            @keyframes pop {
+                0% {
+                    transform: scale(1);
+                    opacity: 1;
+                }
+                50% {
+                    transform: scale(1.3);
+                    opacity: 0.8;
+                }
+                100% {
+                    transform: scale(1.5);
+                    opacity: 0;
+                }
+            }
+
+            @keyframes pop-fly {
+                0% {
+                    transform: translate(0, 0) rotate(0deg);
+                    opacity: 0.9;
+                    box-shadow: 0 0 10px rgba(255, 165, 0, 0.6);
+                }
+                50% {
+                    box-shadow: 0 0 15px rgba(255, 69, 0, 0.4);
+                }
+                100% {
+                    transform: translate(
+                        calc(60px * cos(var(--direction))),
+                        calc(-60px * sin(var(--direction)))
+                    ) rotate(720deg);
+                    opacity: 0;
+                    box-shadow: 0 0 5px rgba(255, 215, 0, 0.2);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // 初始化生成颜色预览
+        generateColors();
+    </script>
+
+
+</body>
+
+</html>
